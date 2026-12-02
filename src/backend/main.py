@@ -17,7 +17,17 @@ from src.backend.routers.provider_connections import router as provider_connecti
 from src.backend.routers.support_chat import router as support_chat_router
 from src.shared.core.application import create_application
 
+from src.shared.config import get_settings
+
 app = create_application("AI20K Management API")
+
+_cors_origins = [origin.strip() for origin in get_settings().cors_origins.split(",") if origin.strip()]
+if "https://uat.taskway.example" not in _cors_origins:
+    _cors_origins.append("https://uat.taskway.example")
+for middleware in app.user_middleware:
+    if middleware.cls.__name__ == "CORSMiddleware":
+        middleware.kwargs["allow_origins"] = _cors_origins
+        break
 
 for router in (
     account_recovery_router,
