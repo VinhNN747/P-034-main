@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import json
+import logging
 from collections import OrderedDict
 from datetime import datetime
 from time import perf_counter
@@ -52,6 +53,9 @@ from src.shared.dtos.gateway import (
     SemanticAnalysis,
     ValidationIssue,
 )
+
+
+logger = logging.getLogger(__name__)
 
 
 class RequestPipeline:
@@ -121,6 +125,20 @@ class RequestPipeline:
         if decomposer not in self.decomposers:
             raise ValueError(f"Unknown decomposer '{decomposer}'. Available: {sorted(self.decomposers)}")
 
+        request_started_at = perf_counter()
+        try:
+            return await self._run_with_processing_time_log(request, understander=understander, decomposer=decomposer, request_started_at=request_started_at)
+        finally:
+            pass
+
+    async def _run_with_processing_time_log(
+        self,
+        request: GatewayRequest,
+        *,
+        understander: str,
+        decomposer: str,
+        request_started_at: float,
+    ) -> PipelineResult:
         traces = TraceCollector(request.request_id)
         request.set_routing_window(self.config.routing_window)
         started, timer = trace_timer()
@@ -136,9 +154,11 @@ class RequestPipeline:
         )
         if not validation.accepted:
             self._append_skipped(traces, "Request rejected before semantic processing")
-            return PipelineResult(
+            result = PipelineResult(
                 request=request, validation=validation, traces=traces.traces, costs=summarize_costs(traces.traces)
             )
+            logger.info("Gateway request processing_time_ms=%.3f request_id=%s", (perf_counter() - request_started_at) * 1000.0, request.request_id)
+            return result
 
         started, timer = trace_timer()
         goal_extraction = self.goal_extractor.extract(request.focus_text())
@@ -158,6 +178,7 @@ class RequestPipeline:
         cache_key = self._cache_key(request, understander, decomposer)
         cached = self._cache_get(cache_key, request)
         if cached is not None:
+            logger.info("Gateway request processing_time_ms=%.3f request_id=%s", (perf_counter() - request_started_at) * 1000.0, request.request_id)
             return cached
 
         decision_understander = understander
@@ -212,7 +233,7 @@ class RequestPipeline:
             self._append_skipped(
                 traces, "Resolved policies produced an empty candidate set", after="constraint_resolution"
             )
-            return PipelineResult(
+            result = PipelineResult(
                 request=request,
                 validation=validation,
                 goal_extraction=goal_extraction,
@@ -220,6 +241,8 @@ class RequestPipeline:
                 traces=traces.traces,
                 costs=summarize_costs(traces.traces),
             )
+            logger.info("Gateway request processing_time_ms=%.3f request_id=%s", (perf_counter() - request_started_at) * 1000.0, request.request_id)
+            return result
 
         attachments = await self._analyze_attachments(request, effective, traces)
         public_openai = str(request.metadata.get("client_metadata", {}).get("api_surface", "")).startswith("openai")
@@ -229,9 +252,11 @@ class RequestPipeline:
             validation.errors.append(ValidationIssue(code="ATTACHMENT_ANALYSIS_FAILED", field="messages",
                 message="One or more attachments could not be analyzed.", severity=IssueSeverity.ERROR))
             self._append_skipped(traces, "Attachment analysis did not satisfy the public media policy")
-            return PipelineResult(request=request, validation=validation, goal_extraction=goal_extraction,
+            result = PipelineResult(request=request, validation=validation, goal_extraction=goal_extraction,
                 effective_constraints=effective, attachments=attachments, traces=traces.traces,
                 costs=summarize_costs(traces.traces))
+            logger.info("Gateway request processing_time_ms=%.3f request_id=%s", (perf_counter() - request_started_at) * 1000.0, request.request_id)
+            return result
 
         gate_task = (
             asyncio.create_task(self._timed_split_gate(request.routing_text()))
@@ -473,6 +498,7 @@ class RequestPipeline:
             costs=summarize_costs(traces.traces),
         )
         self._cache_put(cache_key, result)
+        logger.info("Gateway request processing_time_ms=%.3f request_id=%s", (perf_counter() - request_started_at) * 1000.0, request.request_id)
         return result
 
     # A subtask's own difficulty caps the request-level reasoning score, so
