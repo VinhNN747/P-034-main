@@ -41,6 +41,17 @@ class EndpointCreate(BaseModel):
         return value
 
 
+class EndpointUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    display_name: str = Field(min_length=1, max_length=200)
+
+    @field_validator("display_name")
+    @classmethod
+    def trim_text(cls, value: str) -> str:
+        return _trimmed(value)
+
+
 class EndpointModelCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
