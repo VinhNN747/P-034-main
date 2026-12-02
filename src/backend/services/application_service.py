@@ -134,6 +134,7 @@ class ApplicationService:
         search: str | None = None,
         environment: str | None = None,
         status: str | None = None,
+        tag: str | None = None,
         scope: str = "own",
         sort_by: str | None = None,
         sort_dir: str | None = None,
@@ -143,6 +144,7 @@ class ApplicationService:
             search=search,
             environment=environment,
             status=status,
+            tag=tag,
             scope=scope,
         )
         sort_columns = {
@@ -171,6 +173,7 @@ class ApplicationService:
                     search=search,
                     environment=environment,
                     status=status,
+                    tag=tag,
                     scope=scope,
                 )
             )

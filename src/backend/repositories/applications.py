@@ -37,7 +37,8 @@ class ApplicationRepository:
         search: str | None,
         environment: str | None,
         status: str | None,
-        scope: str,
+        tag: str | None = None,
+        scope: str = "own",
         pipeline: str | None = "online",
     ) -> list:
         # The Applications pages list online applications; offline pipelines have their own section.
@@ -51,6 +52,8 @@ class ApplicationRepository:
             conditions.append(Application.environment == environment)
         if status:
             conditions.append(Application.status == status)
+        if tag is not None:
+            conditions.append(Application.tags_json.contains(tag))
         return conditions
 
     async def count(
@@ -60,6 +63,7 @@ class ApplicationRepository:
         search: str | None = None,
         environment: str | None = None,
         status: str | None = None,
+        tag: str | None = None,
         scope: str = "own",
         pipeline: str | None = "online",
     ) -> int:
@@ -68,6 +72,7 @@ class ApplicationRepository:
             search=search,
             environment=environment,
             status=status,
+            tag=tag,
             scope=scope,
             pipeline=pipeline,
         )
@@ -82,6 +87,7 @@ class ApplicationRepository:
         search: str | None = None,
         environment: str | None = None,
         status: str | None = None,
+        tag: str | None = None,
         scope: str = "own",
         pipeline: str | None = "online",
     ) -> list[Application]:
@@ -90,6 +96,7 @@ class ApplicationRepository:
             search=search,
             environment=environment,
             status=status,
+            tag=tag,
             scope=scope,
             pipeline=pipeline,
         )
