@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.backend.clients.ai_backend_client import AIBackendUnavailableError
-from src.backend.dtos.customer_endpoints import EndpointCreate, EndpointModelCreate, EndpointRead
+from src.backend.dtos.customer_endpoints import EndpointCreate, EndpointModelCreate, EndpointRead, EndpointUpdate
 from src.backend.services.customer_endpoint_service import (
     CustomerEndpointService,
     EndpointConflictError,
@@ -68,6 +68,14 @@ async def create_endpoint(payload: EndpointCreate, user: ManageUser, session: Db
 async def get_endpoint(endpoint_id: str, user: ReadUser, session: DbSession, crypto: Crypto) -> EndpointRead:
     try:
         return await CustomerEndpointService(session, crypto).get(user.id, endpoint_id)
+    except _SERVICE_ERRORS as exc:
+        raise _error(exc) from exc
+
+
+@router.patch("/{endpoint_id}", response_model=EndpointRead)
+async def update_endpoint(endpoint_id: str, payload: EndpointUpdate, user: ManageUser, session: DbSession, crypto: Crypto) -> EndpointRead:
+    try:
+        return await CustomerEndpointService(session, crypto).update(user.id, endpoint_id, payload)
     except _SERVICE_ERRORS as exc:
         raise _error(exc) from exc
 

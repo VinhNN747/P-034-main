@@ -18,7 +18,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.backend.dtos.customer_endpoints import EndpointCreate, EndpointModelCreate, EndpointModelRead, EndpointRead
+from src.backend.dtos.customer_endpoints import EndpointCreate, EndpointModelCreate, EndpointModelRead, EndpointRead, EndpointUpdate
 from src.backend.services.model_probe_service import ModelProbeService
 from src.backend.services.pool_rules import OFFLINE_POOL_PURPOSE
 from src.backend.services.provider_connection_service import ProviderConnectionService
@@ -117,6 +117,20 @@ class CustomerEndpointService:
             resource_type="provider_connection",
             resource_id=provider.id,
             metadata={"credential_configured": api_key is not None},
+        )
+        await self.session.commit()
+        return await self._read(provider)
+
+    async def update(self, owner_user_id: str, endpoint_id: str, payload: EndpointUpdate) -> EndpointRead:
+        provider = await self._owned(owner_user_id, endpoint_id)
+        provider.display_name = payload.display_name
+        provider.updated_at = utc_now()
+        await self.audit.add_event(
+            actor_user_id=owner_user_id,
+            action="customer_endpoint.updated",
+            resource_type="provider_connection",
+            resource_id=provider.id,
+            metadata={"display_name": payload.display_name},
         )
         await self.session.commit()
         return await self._read(provider)
