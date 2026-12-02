@@ -11,6 +11,7 @@ from src.backend.dtos.application_keys import (
     ApplicationKeyCreated,
     ApplicationKeyPage,
     ApplicationKeyRead,
+    ApplicationKeyRename,
 )
 from src.shared.models.core import Application
 from src.shared.models.integration import ApplicationApiKeyRecord
@@ -18,6 +19,10 @@ from src.shared.repositories.audit import AuditRepository
 
 
 class ApplicationKeyNotFoundError(Exception):
+    pass
+
+
+class ApplicationKeyRevokedError(Exception):
     pass
 
 
@@ -69,6 +74,30 @@ class ApplicationKeyService:
         await self.session.commit()
         await self.session.refresh(record)
         return ApplicationKeyCreated(**self._read(record).model_dump(), raw_key=raw_key)
+
+    async def rename(self, owner_user_id: str, application_id: str, key_id: str, payload: ApplicationKeyRename) -> ApplicationKeyRead:
+        await self._application(owner_user_id, application_id)
+        record = await self.session.scalar(
+            select(ApplicationApiKeyRecord).where(
+                ApplicationApiKeyRecord.id == key_id,
+                ApplicationApiKeyRecord.application_id == application_id,
+            )
+        )
+        if record is None:
+            raise ApplicationKeyNotFoundError("Application API key not found")
+        if record.revoked_at is not None:
+            raise ApplicationKeyRevokedError("Application API key has been revoked")
+        record.name = payload.name
+        await self.audit.add_event(
+            actor_user_id=owner_user_id,
+            action="application_api_key.renamed",
+            resource_type="application_api_key",
+            resource_id=record.id,
+            metadata={"key_prefix": record.key_prefix, "application_id": application_id},
+        )
+        await self.session.commit()
+        await self.session.refresh(record)
+        return self._read(record)
 
     async def revoke(self, owner_user_id: str, application_id: str, key_id: str) -> ApplicationKeyRead:
         await self._application(owner_user_id, application_id)
