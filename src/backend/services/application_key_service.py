@@ -11,6 +11,7 @@ from src.backend.dtos.application_keys import (
     ApplicationKeyCreated,
     ApplicationKeyPage,
     ApplicationKeyRead,
+    ApplicationKeyRevokeAll,
 )
 from src.shared.models.core import Application
 from src.shared.models.integration import ApplicationApiKeyRecord
@@ -94,6 +95,32 @@ class ApplicationKeyService:
             await self.session.commit()
             await self.session.refresh(record)
         return self._read(record)
+
+    async def revoke_all(self, owner_user_id: str, application_id: str) -> ApplicationKeyRevokeAll:
+        await self._application(owner_user_id, application_id)
+        records = list(
+            await self.session.scalars(
+                select(ApplicationApiKeyRecord).where(
+                    ApplicationApiKeyRecord.application_id == application_id,
+                    ApplicationApiKeyRecord.revoked_at.is_(None),
+                )
+            )
+        )
+        if records:
+            from src.shared.models.core import utc_now
+
+            revoked_at = utc_now()
+            for record in records:
+                record.revoked_at = revoked_at
+                await self.audit.add_event(
+                    actor_user_id=owner_user_id,
+                    action="application_api_key.revoked",
+                    resource_type="application_api_key",
+                    resource_id=record.id,
+                    metadata={"key_prefix": record.key_prefix, "application_id": application_id},
+                )
+            await self.session.commit()
+        return ApplicationKeyRevokeAll(revoked_count=len(records))
 
     async def _application(self, owner_user_id: str, application_id: str) -> Application:
         application = await self.session.scalar(

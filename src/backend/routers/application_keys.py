@@ -8,6 +8,7 @@ from src.backend.dtos.application_keys import (
     ApplicationKeyCreated,
     ApplicationKeyPage,
     ApplicationKeyRead,
+    ApplicationKeyRevokeAll,
 )
 from src.backend.services.application_key_service import ApplicationKeyNotFoundError, ApplicationKeyService
 from src.shared.database.session import get_db
@@ -47,6 +48,18 @@ async def create_application_key(
 ) -> ApplicationKeyCreated:
     try:
         return await ApplicationKeyService(session).create(user.id, application_id, payload)
+    except ApplicationKeyNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.post("/{application_id}/api-keys/revoke-all", response_model=ApplicationKeyRevokeAll)
+async def revoke_all_application_keys(
+    application_id: str,
+    user: ManageUser,
+    session: DbSession,
+) -> ApplicationKeyRevokeAll:
+    try:
+        return await ApplicationKeyService(session).revoke_all(user.id, application_id)
     except ApplicationKeyNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 

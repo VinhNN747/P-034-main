@@ -28,3 +28,7 @@ class ApplicationKeyPage(BaseModel):
     page: int
     page_size: int
     total: int
+
+
+class ApplicationKeyRevokeAll(BaseModel):
+    revoked_count: int
