@@ -8,8 +8,13 @@ from src.backend.dtos.application_keys import (
     ApplicationKeyCreated,
     ApplicationKeyPage,
     ApplicationKeyRead,
+    ApplicationKeyRename,
 )
-from src.backend.services.application_key_service import ApplicationKeyNotFoundError, ApplicationKeyService
+from src.backend.services.application_key_service import (
+    ApplicationKeyNotFoundError,
+    ApplicationKeyRevokedError,
+    ApplicationKeyService,
+)
 from src.shared.database.session import get_db
 from src.shared.dependencies.auth import CurrentUser, require_any_permission
 
@@ -49,6 +54,22 @@ async def create_application_key(
         return await ApplicationKeyService(session).create(user.id, application_id, payload)
     except ApplicationKeyNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.patch("/{application_id}/api-keys/{key_id}", response_model=ApplicationKeyRead)
+async def rename_application_key(
+    application_id: str,
+    key_id: str,
+    payload: ApplicationKeyRename,
+    user: ManageUser,
+    session: DbSession,
+) -> ApplicationKeyRead:
+    try:
+        return await ApplicationKeyService(session).rename(user.id, application_id, key_id, payload)
+    except ApplicationKeyNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ApplicationKeyRevokedError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
 @router.post("/{application_id}/api-keys/{key_id}/revoke", response_model=ApplicationKeyRead)
