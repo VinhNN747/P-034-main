@@ -16,7 +16,7 @@ SortDirection = Literal["asc", "desc"]
 
 class ApplicationCreate(BaseModel):
     slug: str = Field(min_length=1, max_length=100, pattern=r"^[a-z0-9][a-z0-9-]*$")
-    name: str = Field(min_length=1, max_length=200)
+    name: str = Field(min_length=1, max_length=200, pattern=r"^\S")
     description: str | None = Field(default=None, max_length=2000)
     environment: ApplicationEnvironment = "development"
     status: ApplicationStatusInput = "active"
