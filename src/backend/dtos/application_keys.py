@@ -7,6 +7,10 @@ class ApplicationKeyCreate(BaseModel):
     name: str = Field(min_length=1, max_length=100)
 
 
+class ApplicationKeyRename(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+
+
 class ApplicationKeyRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
